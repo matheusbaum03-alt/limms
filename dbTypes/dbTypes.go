@@ -45,16 +45,20 @@ func (fdb *FilmDB) ReloadDB() error {
 		if err != nil {
 			return err
 		}
+		found := false
 		for _, film := range sub {
 			switch strings.ToLower(filepath.Ext(filepath.Join(fdb.Dir, filmDir.Name(), film.Name()))) {
 			case ".mp4", ".mkv":
 				if v, ok := has[filmDir.Name()]; ok {
 					fmt.Printf("Warning: Found 2 valid video files in folder error swapping %s for %s\n", v, film.Name())
 				}
+				found = true
 				has[filmDir.Name()] = film.Name()
 			}
 		}
-		has[filmDir.Name()] = "notFound"
+		if !found {
+			has[filmDir.Name()] = "notFound"
+		}
 	}
 	var newItems []VideoItem
 	for k, v := range has {
