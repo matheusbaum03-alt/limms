@@ -29,7 +29,7 @@ type VideoItem struct {
 }
 type FilmDB struct {
 	Meta
-	Dir   string      `json:"Dir"`
+	Root  string      `json:"root"`
 	Items []VideoItem `json:"items"`
 }
 type SerieVideoItem struct {
@@ -133,7 +133,7 @@ func (mdb *MusicDB) ReloadDB() error {
 }
 
 func (fdb *FilmDB) ReloadDB() error {
-	films, err := os.ReadDir(fdb.Dir)
+	films, err := os.ReadDir(fdb.Root)
 	if err != nil {
 		return err
 	}
@@ -142,13 +142,13 @@ func (fdb *FilmDB) ReloadDB() error {
 		if !filmDir.IsDir() {
 			continue
 		}
-		sub, err := os.ReadDir(filepath.Join(fdb.Dir, filmDir.Name()))
+		sub, err := os.ReadDir(filepath.Join(fdb.Root, filmDir.Name()))
 		if err != nil {
 			return err
 		}
 		found := false
 		for _, film := range sub {
-			switch strings.ToLower(filepath.Ext(filepath.Join(fdb.Dir, filmDir.Name(), film.Name()))) {
+			switch strings.ToLower(filepath.Ext(filepath.Join(fdb.Root, filmDir.Name(), film.Name()))) {
 			case ".mp4", ".mkv":
 				if v, ok := has[filmDir.Name()]; ok {
 					fmt.Printf("Warning: Found 2 valid video files in folder error swapping %s for %s\n", v, film.Name())
@@ -167,7 +167,7 @@ func (fdb *FilmDB) ReloadDB() error {
 			fmt.Printf("Warning: couldnt find file for %s maybe unsuported type valid types are mkv and mp4 with the same names but with extension example: filmDBroot/film/film.mp4 or .mkv check the names or remove the directory\n", k)
 			continue
 		}
-		file := filepath.Join(fdb.Dir, k, v)
+		file := filepath.Join(fdb.Root, k, v)
 		lenght, err := videohandler.VideoDuration(file)
 		if err != nil {
 			return err
@@ -198,7 +198,7 @@ func (fdb *FilmDB) ReloadDB() error {
 func NewFilmDBFilled(name string, dir string) (FilmDB, error) {
 	db := FilmDB{
 		Name:  name,
-		Dir:   dir,
+		Root:  dir,
 		Items: nil,
 	}
 	err := db.ReloadDB()
