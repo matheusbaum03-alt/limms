@@ -26,15 +26,21 @@ func main() {
 	}()
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
-	db := dbtypes.FilmDB{
-		Name:       "Films",
+	db := dbtypes.SeriesDB{
+		Name:       "Anime",
 		LastUpdate: time.Now().String(),
-		Dir:        os.Args[1],
+		Root:       os.Args[1],
 		Items:      nil,
 	}
 	err = db.ReloadDB()
 	if err != nil {
 		log.Fatal(err.Error())
 	}
-	enc.Encode(db)
+	err = enc.Encode(db)
+	if err != nil {
+		log.Fatal(err.Error())
+	}
+	for {
+		time.Sleep(1 * time.Second)
+	}
 }

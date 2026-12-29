@@ -18,12 +18,12 @@ type Meta struct {
 }
 
 func (m *Meta) UpdateTime() {
-	m.LastUpdate = time.Now().String()
+	m.LastUpdate = time.Now().Format(time.RFC3339)
 }
 
 type VideoItem struct {
 	Name   string `json:"name"`
-	Lenght int    `json:"lenght"`
+	Length int    `json:"length"`
 	Viewed int    `json:"viewed"`
 	File   string `json:"file"`
 }
@@ -94,13 +94,13 @@ func (fdb *FilmDB) ReloadDB() error {
 		newItem := VideoItem{
 			Name:   k,
 			File:   file,
-			Lenght: lenght,
+			Length: lenght,
 			Viewed: 0,
 		}
 		for _, oldFilm := range fdb.Items {
 			if oldFilm.Name == k {
-				if oldFilm.Viewed > newItem.Lenght {
-					newItem.Viewed = newItem.Lenght
+				if oldFilm.Viewed > newItem.Length {
+					newItem.Viewed = newItem.Length
 					break
 				}
 				oldFilm.Viewed = newItem.Viewed
@@ -132,7 +132,7 @@ func parseEpName(name string) (string, int, error) {
 	p := regexp.MustCompile(`^(?i)(.+?)\s+ep(\d+)\.(mp4|mkv)$`)
 	matches := p.FindStringSubmatch(name)
 	if matches == nil {
-		return "", 0, fmt.Errorf("invalid name should be <ep name> ep<num of ep>.<mp4|mkv>")
+		return "", 0, fmt.Errorf("invalid name should be <ep name> ep<num of ep>.<mp4|mkv>, bad name was %s", name)
 	}
 	epNum, err := strconv.Atoi(matches[2])
 	if err != nil {
@@ -173,7 +173,7 @@ func (sdb *SeriesDB) ReloadDB() error {
 			}
 			var newEps []SerieVideoItem
 			for _, episode := range eps {
-				if strings.ToLower(filepath.Ext(episode.Name())) != "mp4" && strings.ToLower(filepath.Ext(episode.Name())) != "mkv" {
+				if strings.ToLower(filepath.Ext(episode.Name())) != ".mp4" && strings.ToLower(filepath.Ext(episode.Name())) != ".mkv" {
 					fmt.Printf("Warning unknown file: %s maybe not supported? Sidecar files are still to be implemented\n", filepath.Join(sdb.Root, serie.Name(), season.Name(), episode.Name()))
 					continue
 				}
@@ -183,6 +183,7 @@ func (sdb *SeriesDB) ReloadDB() error {
 					fmt.Printf("Warning error adding episode %s\n", err.Error())
 					continue
 				}
+				fmt.Printf("Indexing: %s\n", pathToFile)
 				duration, err := videohandler.VideoDuration(pathToFile)
 				if err != nil {
 					return err
@@ -204,11 +205,14 @@ func (sdb *SeriesDB) ReloadDB() error {
 						}
 					}
 				}
+				if oldWatch > duration {
+					oldWatch = duration
+				}
 				newEps = append(newEps, SerieVideoItem{
 					Name:   epName,
 					Number: epNumm,
 					File:   pathToFile,
-					Lenght: duration,
+					Length: duration,
 					Viewed: oldWatch,
 				})
 			}
@@ -224,6 +228,7 @@ func (sdb *SeriesDB) ReloadDB() error {
 		newSerie.UpdateTime()
 		rebuild = append(rebuild, newSerie)
 	}
+	sdb.UpdateTime()
 	sdb.Items = rebuild
 	return nil
 }
