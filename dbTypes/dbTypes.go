@@ -51,6 +51,87 @@ type SeriesDB struct {
 	Items []Serie `json:"items"`
 }
 
+type AudioItem struct {
+	Name     string `json:"name"`
+	FileName string `json:"fileName"`
+	Length   int    `json:"length"`
+}
+
+type Album struct {
+	Name  string      `json:"name"`
+	Root  string      `json:"root"`
+	Items []AudioItem `json:"items"`
+}
+
+type MusicDB struct {
+	Meta
+	Root  string  `json:"root"`
+	Items []Album `json:"items"`
+}
+
+func (mdb *MusicDB) ReloadDB() error {
+	albumCandidates := make(map[string]struct{})
+	root, err := os.ReadDir(mdb.Root)
+	if err != nil {
+		return err
+	}
+	for _, entrie := range root {
+		if !entrie.IsDir() {
+			fmt.Printf("Warning file at music db root: %s\n", filepath.Join(mdb.Root, entrie.Name()))
+			continue
+		}
+		firstLayerCandidates, err := os.ReadDir(filepath.Join(mdb.Root, entrie.Name()))
+		if err != nil {
+			return err
+		}
+		for _, flc := range firstLayerCandidates {
+			if flc.IsDir() {
+				albumCandidates[filepath.Join(entrie.Name(), flc.Name())] = struct{}{}
+			} else {
+				albumCandidates[filepath.Join(entrie.Name())] = struct{}{}
+			}
+		}
+	}
+	var rebuild []Album
+	for path := range albumCandidates {
+		var newItems []AudioItem
+		e, err := os.ReadDir(filepath.Join(mdb.Root, path))
+		if err != nil {
+			return err
+		}
+		for _, music := range e {
+			if music.IsDir() {
+				fmt.Printf("Warning no directories inside albums tought root/grand folder/album is ok! happpened in %s\n", filepath.Join(mdb.Root, path, music.Name()))
+				continue
+			}
+			if filepath.Ext(music.Name()) != ".wav" && filepath.Ext(music.Name()) != ".mp3" && filepath.Ext(music.Name()) != ".flac" {
+				fmt.Printf("Warning weird file %s should only be audio file\n", filepath.Join(mdb.Root, path, music.Name()))
+				continue
+			}
+			fmt.Printf("Indexing: %s\n", filepath.Join(mdb.Root, path, music.Name()))
+
+			name, length, err := videohandler.ParseMusic(filepath.Join(mdb.Root, path, music.Name()))
+			if err != nil {
+				return err
+			}
+			newItems = append(newItems, AudioItem{
+				Name:     name,
+				Length:   length,
+				FileName: filepath.Join(mdb.Root, path, music.Name()),
+			})
+		}
+		newAlbum := Album{
+			Name:  filepath.Base(path),
+			Root:  path,
+			Items: newItems,
+		}
+		rebuild = append(rebuild, newAlbum)
+	}
+	mdb.UpdateTime()
+	mdb.Items = rebuild
+	return nil
+}
+
 func (fdb *FilmDB) ReloadDB() error {
 	films, err := os.ReadDir(fdb.Dir)
 	if err != nil {
@@ -116,14 +197,26 @@ func (fdb *FilmDB) ReloadDB() error {
 
 func NewFilmDBFilled(name string, dir string) (FilmDB, error) {
 	db := FilmDB{
-		Name:       name,
-		Dir:        dir,
-		LastUpdate: time.Now().String(),
-		Items:      nil,
+		Name:  name,
+		Dir:   dir,
+		Items: nil,
 	}
 	err := db.ReloadDB()
 	if err != nil {
 		return FilmDB{}, err
+	}
+	return db, nil
+}
+
+func NewMusicDBFilled(name, dir string) (MusicDB, error) {
+	db := MusicDB{
+		Name:  name,
+		Root:  dir,
+		Items: nil,
+	}
+	err := db.ReloadDB()
+	if err != nil {
+		return MusicDB{}, err
 	}
 	return db, nil
 }
@@ -231,4 +324,17 @@ func (sdb *SeriesDB) ReloadDB() error {
 	sdb.UpdateTime()
 	sdb.Items = rebuild
 	return nil
+}
+
+func NewSeriesDBFilled(name, dir string) (SeriesDB, error) {
+	db := SeriesDB{
+		Name:  name,
+		Root:  dir,
+		Items: nil,
+	}
+	err := db.ReloadDB()
+	if err != nil {
+		return SeriesDB{}, err
+	}
+	return db, nil
 }
