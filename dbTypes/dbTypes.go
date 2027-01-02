@@ -54,9 +54,9 @@ type SeriesDB struct {
 }
 
 type AudioItem struct {
-	Name     string `json:"name"`
-	FileName string `json:"fileName"`
-	Length   int64  `json:"length"`
+	Name   string `json:"name"`
+	File   string `json:"file"`
+	Length int64  `json:"length"`
 }
 
 type Album struct {
@@ -77,6 +77,26 @@ type FullDB struct {
 	MDB  MusicDB  `json:"mdb"`
 	SBD  SeriesDB `json:"sdb"`
 	FBD  FilmDB   `json:"fdb"`
+}
+
+func ReadExistingDB(root string) (FullDB, error) {
+	input, err := os.Open(filepath.Join(root, ".limms", "db.json"))
+	if err != nil {
+		return FullDB{}, err
+	}
+	defer func() {
+		err = input.Close()
+		if err != nil {
+			fmt.Printf("Warning: %s\n", err.Error())
+		}
+	}()
+	dec := json.NewDecoder(input)
+	var out FullDB
+	err = dec.Decode(&out)
+	if err != nil {
+		return FullDB{}, err
+	}
+	return out, nil
 }
 
 func InitDB(name, root string) (FullDB, error) {
@@ -185,9 +205,9 @@ func (mdb *MusicDB) ReloadDB() error {
 				return err
 			}
 			newItems = append(newItems, AudioItem{
-				Name:     name,
-				Length:   length,
-				FileName: filepath.Join(mdb.Root, path, music.Name()),
+				Name:   name,
+				Length: length,
+				File:   filepath.Join(mdb.Root, path, music.Name()),
 			})
 		}
 		newAlbum := Album{
