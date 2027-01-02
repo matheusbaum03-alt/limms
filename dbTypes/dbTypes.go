@@ -119,7 +119,7 @@ func (db FullDB) CommitChages() error {
 func (db *FullDB) ReloadDB() error {
 	var wg sync.WaitGroup
 	defer db.UpdateTime()
-	errch := make(chan error)
+	errch := make(chan error, 3)
 	wg.Go(func() {
 		errch <- db.MDB.ReloadDB()
 	})
@@ -130,6 +130,7 @@ func (db *FullDB) ReloadDB() error {
 		errch <- db.SBD.ReloadDB()
 	})
 	wg.Wait()
+	close(errch)
 	for err := range errch {
 		if err != nil {
 			return err
