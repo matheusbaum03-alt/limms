@@ -1,12 +1,14 @@
 package dbtypes
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	videohandler "limms/videoHandler"
@@ -67,6 +69,73 @@ type MusicDB struct {
 	Meta
 	Root  string  `json:"root"`
 	Items []Album `json:"items"`
+}
+
+type FullDB struct {
+	Meta
+	Root string   `json:"root"`
+	MDB  MusicDB  `json:"mdb"`
+	SBD  SeriesDB `json:"sdb"`
+	FBD  FilmDB   `json:"fdb"`
+}
+
+func InitDB(name, root string) (FullDB, error) {
+	err := os.Mkdir(".limms", 0o755)
+	if err != nil {
+		return FullDB{}, err
+	}
+	db := FullDB{
+		Name: name,
+		Root: root,
+		MDB:  MusicDB{},
+		SBD:  SeriesDB{},
+		FBD:  FilmDB{},
+	}
+	db.UpdateTime()
+	return db, nil
+}
+
+func (db FullDB) CommitChages() error {
+	out, err := os.Create(filepath.Join(".limms", "db.json"))
+	if err != nil {
+		return err
+	}
+	defer func() {
+		err := out.Close()
+		if err != nil {
+			fmt.Printf("Warning: %s\n", err.Error())
+		}
+	}()
+	enc := json.NewEncoder(out)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	err = enc.Encode(db)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (db *FullDB) ReloadDB() error {
+	var wg sync.WaitGroup
+	defer db.UpdateTime()
+	errch := make(chan error)
+	wg.Go(func() {
+		errch <- db.MDB.ReloadDB()
+	})
+	wg.Go(func() {
+		errch <- db.FBD.ReloadDB()
+	})
+	wg.Go(func() {
+		errch <- db.SBD.ReloadDB()
+	})
+	wg.Wait()
+	for err := range errch {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (mdb *MusicDB) ReloadDB() error {
