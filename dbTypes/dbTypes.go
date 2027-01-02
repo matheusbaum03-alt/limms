@@ -25,8 +25,8 @@ func (m *Meta) UpdateTime() {
 
 type VideoItem struct {
 	Name   string `json:"name"`
-	Length int    `json:"length"`
-	Viewed int    `json:"viewed"`
+	Length int64  `json:"length"`
+	Viewed int64  `json:"viewed"`
 	File   string `json:"file"`
 }
 type FilmDB struct {
@@ -56,7 +56,7 @@ type SeriesDB struct {
 type AudioItem struct {
 	Name     string `json:"name"`
 	FileName string `json:"fileName"`
-	Length   int    `json:"length"`
+	Length   int64  `json:"length"`
 }
 
 type Album struct {
@@ -351,7 +351,7 @@ func (sdb *SeriesDB) ReloadDB() error {
 				if err != nil {
 					return err
 				}
-				oldWatch := 0
+				oldWatch := int64(0)
 				for _, sr := range sdb.Items {
 					if sr.Name != serie.Name() {
 						continue

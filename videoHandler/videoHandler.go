@@ -15,7 +15,7 @@ import (
 	"github.com/gravity-zero/mkvgo/mp4"
 )
 
-func VideoDuration(p string) (int, error) {
+func VideoDuration(p string) (int64, error) {
 	ctx := context.Background()
 	switch strings.ToLower(filepath.Ext(p)) {
 	case ".mkv", ".webm":
@@ -23,19 +23,19 @@ func VideoDuration(p string) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		return int(c.DurationMs / 1000), nil
+		return c.DurationMs, nil
 	case ".mp4":
 		mc, _, err := mp4.OpenMeta(ctx, p)
 		if err != nil {
 			return 0, err
 		}
-		return int(mc.DurationMs / 1000), nil
+		return mc.DurationMs, nil
 	default:
 		return 0, fmt.Errorf("bad extension")
 	}
 }
 
-func ParseMusic(p string) (string, int, error) {
+func ParseMusic(p string) (string, int64, error) {
 	f, err := os.Open(p)
 	if err != nil {
 		return "", 0, err
@@ -57,7 +57,12 @@ func ParseMusic(p string) (string, int, error) {
 	if err != nil {
 		return "", 0, err
 	}
-	defer streamer.Close()
+	defer func() {
+		err = streamer.Close()
+		if err != nil {
+			fmt.Printf("Warning: %s\n", err.Error())
+		}
+	}()
 	name := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
-	return name, int(format.SampleRate.D(streamer.Len()).Seconds()), nil
+	return name, format.SampleRate.D(streamer.Len()).Milliseconds(), nil
 }
